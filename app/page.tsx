@@ -73,8 +73,25 @@ const initialTree: PokemonNode = {
       ],
     },
     {
+      id: "25",
+      name: "Pikachu",
+      image:
+        "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/25.png",
+      types: ["Electric"],
+      children: [
+        {
+          id: "26",
+          name: "Raichu",
+          image:
+            "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/26.png",
+          types: ["Electric"],
+          children: [],
+        },
+      ],
+    },
+    {
       id: "133",
-      name: "Eevee (Mock Branch)",
+      name: "Eevee",
       image:
         "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/133.png",
       types: ["Normal"],
@@ -368,6 +385,7 @@ export default function PokeTreeExplorer() {
     node: PokemonNode;
     path: string[];
   } | null>(null);
+  const [searchExecuted, setSearchExecuted] = useState(false);
 
   // Traversal state
   const [traversalType, setTraversalType] = useState<
@@ -469,9 +487,11 @@ export default function PokeTreeExplorer() {
   const handleSearch = useCallback(() => {
     if (!searchQuery.trim()) {
       setSearchResult(null);
+      setSearchExecuted(false);
       return;
     }
     stopTraversal();
+    setSearchExecuted(true);
     const result = searchByName(tree, searchQuery);
     setSearchResult(result);
     if (result) {
@@ -483,6 +503,7 @@ export default function PokeTreeExplorer() {
   const clearSearch = useCallback(() => {
     setSearchQuery("");
     setSearchResult(null);
+    setSearchExecuted(false);
   }, []);
 
   // Insert new node
@@ -711,8 +732,8 @@ export default function PokeTreeExplorer() {
                   </Button>
                 </div>
               )}
-              {searchQuery && !searchResult && (
-                <p className="text-xs text-destructive">Não encontrado</p>
+              {searchExecuted && !searchResult && (
+                <p className="text-xs text-destructive">Pokémon não encontrado na árvore</p>
               )}
             </CardContent>
           </Card>
