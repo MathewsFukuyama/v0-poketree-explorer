@@ -32,6 +32,9 @@ import {
   Ruler,
   BarChart3,
   Trees,
+  Loader2,
+  AlertCircle,
+  Download,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -48,110 +51,61 @@ type PokemonNode = {
   children: PokemonNode[];
 };
 
-// ==================== INITIAL DATA - FOREST (Multiple Independent Trees) ====================
-const initialForest: PokemonNode[] = [
-  // Bulbasaur Evolution Chain
-  {
-    id: "1",
-    name: "Bulbasaur",
-    image:
-      "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/1.png",
-    types: ["Grass", "Poison"],
-    children: [
-      {
-        id: "2",
-        name: "Ivysaur",
-        image:
-          "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/2.png",
-        types: ["Grass", "Poison"],
-        children: [
-          {
-            id: "3",
-            name: "Venusaur",
-            image:
-              "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/3.png",
-            types: ["Grass", "Poison"],
-            children: [],
-          },
-        ],
-      },
-    ],
-  },
-  // Pikachu Evolution Chain
-  {
-    id: "25",
-    name: "Pikachu",
-    image:
-      "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/25.png",
-    types: ["Electric"],
-    children: [
-      {
-        id: "26",
-        name: "Raichu",
-        image:
-          "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/26.png",
-        types: ["Electric"],
-        children: [],
-      },
-    ],
-  },
-  // Eevee Evolution Chain (Branching)
-  {
-    id: "133",
-    name: "Eevee",
-    image:
-      "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/133.png",
-    types: ["Normal"],
-    children: [
-      {
-        id: "134",
-        name: "Vaporeon",
-        image:
-          "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/134.png",
-        types: ["Water"],
-        children: [],
-      },
-      {
-        id: "135",
-        name: "Jolteon",
-        image:
-          "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/135.png",
-        types: ["Electric"],
-        children: [],
-      },
-      {
-        id: "136",
-        name: "Flareon",
-        image:
-          "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/136.png",
-        types: ["Fire"],
-        children: [],
-      },
-    ],
-  },
-];
+// PokéAPI Types
+type PokeAPISpecies = {
+  id: number;
+  name: string;
+  evolution_chain: {
+    url: string;
+  };
+};
+
+type PokeAPIPokemon = {
+  id: number;
+  name: string;
+  types: { type: { name: string } }[];
+  sprites: {
+    front_default: string;
+  };
+};
+
+type EvolutionChainLink = {
+  species: {
+    name: string;
+    url: string;
+  };
+  evolves_to: EvolutionChainLink[];
+};
+
+type PokeAPIEvolutionChain = {
+  chain: EvolutionChainLink;
+};
 
 // ==================== HELPER FUNCTIONS ====================
 const typeColors: Record<string, { bg: string; icon: React.ElementType }> = {
-  Grass: { bg: "bg-green-500/20 text-green-400 border-green-500/50", icon: Leaf },
-  Poison: { bg: "bg-purple-500/20 text-purple-400 border-purple-500/50", icon: Ghost },
-  Normal: { bg: "bg-gray-400/20 text-gray-300 border-gray-400/50", icon: CircleDot },
-  Water: { bg: "bg-blue-500/20 text-blue-400 border-blue-500/50", icon: Droplets },
-  Electric: { bg: "bg-yellow-400/20 text-yellow-300 border-yellow-400/50", icon: Zap },
-  Fire: { bg: "bg-orange-500/20 text-orange-400 border-orange-500/50", icon: Flame },
-  Ice: { bg: "bg-cyan-400/20 text-cyan-300 border-cyan-400/50", icon: Snowflake },
-  Fighting: { bg: "bg-red-600/20 text-red-400 border-red-600/50", icon: Shield },
-  Ground: { bg: "bg-amber-600/20 text-amber-400 border-amber-600/50", icon: Mountain },
-  Flying: { bg: "bg-indigo-400/20 text-indigo-300 border-indigo-400/50", icon: Wind },
-  Psychic: { bg: "bg-pink-500/20 text-pink-400 border-pink-500/50", icon: Brain },
-  Bug: { bg: "bg-lime-500/20 text-lime-400 border-lime-500/50", icon: Bug },
-  Rock: { bg: "bg-stone-500/20 text-stone-400 border-stone-500/50", icon: Mountain },
-  Ghost: { bg: "bg-violet-600/20 text-violet-400 border-violet-600/50", icon: Ghost },
-  Dragon: { bg: "bg-indigo-600/20 text-indigo-400 border-indigo-600/50", icon: Sparkles },
-  Dark: { bg: "bg-zinc-700/20 text-zinc-300 border-zinc-600/50", icon: Moon },
-  Steel: { bg: "bg-slate-400/20 text-slate-300 border-slate-400/50", icon: Shield },
-  Fairy: { bg: "bg-pink-400/20 text-pink-300 border-pink-400/50", icon: Sparkles },
+  grass: { bg: "bg-green-500/20 text-green-400 border-green-500/50", icon: Leaf },
+  poison: { bg: "bg-purple-500/20 text-purple-400 border-purple-500/50", icon: Ghost },
+  normal: { bg: "bg-gray-400/20 text-gray-300 border-gray-400/50", icon: CircleDot },
+  water: { bg: "bg-blue-500/20 text-blue-400 border-blue-500/50", icon: Droplets },
+  electric: { bg: "bg-yellow-400/20 text-yellow-300 border-yellow-400/50", icon: Zap },
+  fire: { bg: "bg-orange-500/20 text-orange-400 border-orange-500/50", icon: Flame },
+  ice: { bg: "bg-cyan-400/20 text-cyan-300 border-cyan-400/50", icon: Snowflake },
+  fighting: { bg: "bg-red-600/20 text-red-400 border-red-600/50", icon: Shield },
+  ground: { bg: "bg-amber-600/20 text-amber-400 border-amber-600/50", icon: Mountain },
+  flying: { bg: "bg-indigo-400/20 text-indigo-300 border-indigo-400/50", icon: Wind },
+  psychic: { bg: "bg-pink-500/20 text-pink-400 border-pink-500/50", icon: Brain },
+  bug: { bg: "bg-lime-500/20 text-lime-400 border-lime-500/50", icon: Bug },
+  rock: { bg: "bg-stone-500/20 text-stone-400 border-stone-500/50", icon: Mountain },
+  ghost: { bg: "bg-violet-600/20 text-violet-400 border-violet-600/50", icon: Ghost },
+  dragon: { bg: "bg-indigo-600/20 text-indigo-400 border-indigo-600/50", icon: Sparkles },
+  dark: { bg: "bg-zinc-700/20 text-zinc-300 border-zinc-600/50", icon: Moon },
+  steel: { bg: "bg-slate-400/20 text-slate-300 border-slate-400/50", icon: Shield },
+  fairy: { bg: "bg-pink-400/20 text-pink-300 border-pink-400/50", icon: Sparkles },
 };
+
+function capitalizeFirst(str: string): string {
+  return str.charAt(0).toUpperCase() + str.slice(1);
+}
 
 // Tree utility functions - Updated for Forest
 function countNodesInTree(node: PokemonNode): number {
@@ -291,7 +245,6 @@ function bfsTraversal(root: PokemonNode): PokemonNode[] {
 }
 
 function bfsForest(forest: PokemonNode[]): PokemonNode[] {
-  // BFS across all trees - visit all roots first, then their children level by level
   const result: PokemonNode[] = [];
   const queue: PokemonNode[] = [...forest];
   while (queue.length > 0) {
@@ -319,9 +272,84 @@ function isRootNode(forest: PokemonNode[], nodeId: string): boolean {
   return forest.some((tree) => tree.id === nodeId);
 }
 
+// Check if a pokemon name exists in any tree of the forest
+function pokemonExistsInForest(forest: PokemonNode[], name: string): boolean {
+  const nameLower = name.toLowerCase();
+  
+  function existsInTree(node: PokemonNode): boolean {
+    if (node.name.toLowerCase() === nameLower) return true;
+    return node.children.some(existsInTree);
+  }
+  
+  return forest.some(existsInTree);
+}
+
+// Get all pokemon names in forest (for duplicate checking by root species)
+function getRootNames(forest: PokemonNode[]): Set<string> {
+  return new Set(forest.map(tree => tree.name.toLowerCase()));
+}
+
+// ==================== POKEAPI FUNCTIONS ====================
+async function fetchPokemonByName(name: string): Promise<PokeAPIPokemon> {
+  const response = await fetch(`https://pokeapi.co/api/v2/pokemon/${name.toLowerCase()}`);
+  if (!response.ok) {
+    throw new Error(`Pokémon "${name}" não encontrado`);
+  }
+  return response.json();
+}
+
+async function fetchSpeciesByName(name: string): Promise<PokeAPISpecies> {
+  const response = await fetch(`https://pokeapi.co/api/v2/pokemon-species/${name.toLowerCase()}`);
+  if (!response.ok) {
+    throw new Error(`Espécie "${name}" não encontrada`);
+  }
+  return response.json();
+}
+
+async function fetchEvolutionChain(url: string): Promise<PokeAPIEvolutionChain> {
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error("Cadeia evolutiva não encontrada");
+  }
+  return response.json();
+}
+
+// Convert evolution chain to PokemonNode tree
+async function evolutionChainToTree(chain: EvolutionChainLink): Promise<PokemonNode> {
+  // Fetch pokemon data for this species
+  const pokemon = await fetchPokemonByName(chain.species.name);
+  
+  // Recursively process children
+  const children: PokemonNode[] = await Promise.all(
+    chain.evolves_to.map(evo => evolutionChainToTree(evo))
+  );
+  
+  return {
+    id: pokemon.id.toString(),
+    name: capitalizeFirst(pokemon.name),
+    image: pokemon.sprites.front_default || `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${pokemon.id}.png`,
+    types: pokemon.types.map(t => t.type.name),
+    children,
+  };
+}
+
+// Fetch complete evolution tree for a pokemon
+async function fetchEvolutionTree(pokemonName: string): Promise<PokemonNode> {
+  // 1. Get species data to find evolution chain URL
+  const species = await fetchSpeciesByName(pokemonName);
+  
+  // 2. Fetch evolution chain
+  const evolutionChain = await fetchEvolutionChain(species.evolution_chain.url);
+  
+  // 3. Convert to tree structure
+  const tree = await evolutionChainToTree(evolutionChain.chain);
+  
+  return tree;
+}
+
 // ==================== POKEMON TYPE BADGE COMPONENT ====================
 function TypeBadge({ type }: { type: string }) {
-  const config = typeColors[type] || typeColors.Normal;
+  const config = typeColors[type.toLowerCase()] || typeColors.normal;
   const Icon = config.icon;
   return (
     <Badge
@@ -329,7 +357,7 @@ function TypeBadge({ type }: { type: string }) {
       className={`${config.bg} border text-xs px-1.5 py-0.5 gap-1`}
     >
       <Icon className="w-3 h-3" />
-      {type}
+      {capitalizeFirst(type)}
     </Badge>
   );
 }
@@ -447,7 +475,7 @@ function TreeNodeComponent({
 
 // ==================== MAIN COMPONENT ====================
 export default function PokeTreeExplorer() {
-  const [forest, setForest] = useState<PokemonNode[]>(() => cloneForest(initialForest));
+  const [forest, setForest] = useState<PokemonNode[]>([]);
   const [selectedNode, setSelectedNode] = useState<PokemonNode | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResult, setSearchResult] = useState<{
@@ -456,6 +484,11 @@ export default function PokeTreeExplorer() {
     treeIndex: number;
   } | null>(null);
   const [searchExecuted, setSearchExecuted] = useState(false);
+
+  // API Loading states
+  const [isLoadingPokemon, setIsLoadingPokemon] = useState(false);
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [loadingMessage, setLoadingMessage] = useState<string>("");
 
   // Traversal state
   const [traversalType, setTraversalType] = useState<
@@ -469,7 +502,10 @@ export default function PokeTreeExplorer() {
   // Insert form state
   const [newNodeName, setNewNodeName] = useState("");
   const [newNodeId, setNewNodeId] = useState("");
-  const [newNodeType, setNewNodeType] = useState("Normal");
+  const [newNodeType, setNewNodeType] = useState("normal");
+
+  // Fetch pokemon query state
+  const [fetchQuery, setFetchQuery] = useState("");
 
   // Computed values
   const totalNodes = countNodesInForest(forest);
@@ -499,9 +535,52 @@ export default function PokeTreeExplorer() {
     };
   }, []);
 
+  // Fetch evolution tree from PokéAPI
+  const handleFetchPokemon = useCallback(async () => {
+    if (!fetchQuery.trim()) return;
+    
+    const pokemonName = fetchQuery.trim().toLowerCase();
+    
+    // Check if this evolution chain already exists
+    const rootNames = getRootNames(forest);
+    
+    setIsLoadingPokemon(true);
+    setApiError(null);
+    setLoadingMessage(`Buscando ${capitalizeFirst(pokemonName)}...`);
+    
+    try {
+      // First check if the pokemon exists
+      setLoadingMessage("Verificando Pokémon...");
+      
+      // Fetch the evolution tree
+      setLoadingMessage("Carregando cadeia evolutiva...");
+      const tree = await fetchEvolutionTree(pokemonName);
+      
+      // Check if the root of this evolution chain already exists
+      if (rootNames.has(tree.name.toLowerCase())) {
+        setApiError(`A cadeia evolutiva de ${tree.name} já está na floresta!`);
+        setIsLoadingPokemon(false);
+        return;
+      }
+      
+      // Add to forest
+      setForest(prev => [...prev, tree]);
+      setFetchQuery("");
+      setLoadingMessage("");
+      
+    } catch (error) {
+      setApiError(error instanceof Error ? error.message : "Erro ao buscar Pokémon");
+    } finally {
+      setIsLoadingPokemon(false);
+      setLoadingMessage("");
+    }
+  }, [fetchQuery, forest]);
+
   // Start traversal animation
   const startTraversal = useCallback(
     (type: "preorder" | "postorder" | "bfs") => {
+      if (forest.length === 0) return;
+      
       // Clear any existing traversal
       if (traversalIntervalRef.current) {
         clearInterval(traversalIntervalRef.current);
@@ -554,7 +633,7 @@ export default function PokeTreeExplorer() {
     setCurrentVisitIndex(-1);
   }, []);
 
-  // Search handler
+  // Search handler (local search in existing forest)
   const handleSearch = useCallback(() => {
     if (!searchQuery.trim()) {
       setSearchResult(null);
@@ -577,7 +656,7 @@ export default function PokeTreeExplorer() {
     setSearchExecuted(false);
   }, []);
 
-  // Insert new node
+  // Insert new node (local)
   const handleInsert = useCallback(() => {
     if (!selectedNode || !newNodeName.trim() || !newNodeId.trim()) return;
 
@@ -603,7 +682,7 @@ export default function PokeTreeExplorer() {
 
     setNewNodeName("");
     setNewNodeId("");
-    setNewNodeType("Normal");
+    setNewNodeType("normal");
   }, [selectedNode, newNodeName, newNodeId, newNodeType]);
 
   // Delete node
@@ -708,6 +787,56 @@ export default function PokeTreeExplorer() {
       <div className="flex-1 flex overflow-hidden">
         {/* Left Sidebar */}
         <aside className="w-80 glass border-r border-border/50 p-4 flex flex-col gap-4 overflow-y-auto">
+          {/* Fetch Pokemon from API */}
+          <Card className="bg-card/50 border-border/50">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm flex items-center gap-2">
+                <Download className="w-4 h-4 text-neon-yellow" />
+                Carregar da PokéAPI
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              <p className="text-xs text-muted-foreground">
+                Digite o nome de um Pokémon para carregar sua cadeia evolutiva completa.
+              </p>
+              <div className="flex gap-2">
+                <Input
+                  placeholder="Ex: pikachu, eevee..."
+                  value={fetchQuery}
+                  onChange={(e) => setFetchQuery(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && handleFetchPokemon()}
+                  className="text-sm bg-secondary/30 border-border/50"
+                  disabled={isLoadingPokemon}
+                />
+                <Button 
+                  size="sm" 
+                  onClick={handleFetchPokemon}
+                  disabled={isLoadingPokemon || !fetchQuery.trim()}
+                >
+                  {isLoadingPokemon ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Download className="w-4 h-4" />
+                  )}
+                </Button>
+              </div>
+              
+              {isLoadingPokemon && loadingMessage && (
+                <div className="flex items-center gap-2 p-2 rounded-lg bg-neon-blue/10 border border-neon-blue/30">
+                  <Loader2 className="w-4 h-4 animate-spin text-neon-blue" />
+                  <p className="text-xs text-neon-blue">{loadingMessage}</p>
+                </div>
+              )}
+              
+              {apiError && (
+                <div className="flex items-center gap-2 p-2 rounded-lg bg-destructive/10 border border-destructive/30">
+                  <AlertCircle className="w-4 h-4 text-destructive" />
+                  <p className="text-xs text-destructive">{apiError}</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
           {/* Traversals */}
           <Card className="bg-card/50 border-border/50">
             <CardHeader className="pb-2">
@@ -722,7 +851,7 @@ export default function PokeTreeExplorer() {
                   size="sm"
                   variant={traversalType === "preorder" ? "default" : "secondary"}
                   onClick={() => startTraversal("preorder")}
-                  disabled={isTraversing}
+                  disabled={isTraversing || forest.length === 0}
                   className="text-xs"
                 >
                   <ArrowDown className="w-3 h-3 mr-1" />
@@ -732,7 +861,7 @@ export default function PokeTreeExplorer() {
                   size="sm"
                   variant={traversalType === "postorder" ? "default" : "secondary"}
                   onClick={() => startTraversal("postorder")}
-                  disabled={isTraversing}
+                  disabled={isTraversing || forest.length === 0}
                   className="text-xs"
                 >
                   <ArrowUp className="w-3 h-3 mr-1" />
@@ -743,7 +872,7 @@ export default function PokeTreeExplorer() {
                 size="sm"
                 variant={traversalType === "bfs" ? "default" : "secondary"}
                 onClick={() => startTraversal("bfs")}
-                disabled={isTraversing}
+                disabled={isTraversing || forest.length === 0}
                 className="w-full text-xs"
               >
                 <ChevronRight className="w-3 h-3 mr-1" />
@@ -787,18 +916,27 @@ export default function PokeTreeExplorer() {
                   </div>
                 </div>
               )}
+              
+              {forest.length === 0 && (
+                <p className="text-xs text-muted-foreground italic text-center py-2">
+                  Carregue Pokémon para executar travessias
+                </p>
+              )}
             </CardContent>
           </Card>
 
-          {/* Search */}
+          {/* Search in Forest */}
           <Card className="bg-card/50 border-border/50">
             <CardHeader className="pb-2">
               <CardTitle className="text-sm flex items-center gap-2">
                 <Search className="w-4 h-4 text-neon-green" />
-                Busca por Nome
+                Buscar na Floresta
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
+              <p className="text-xs text-muted-foreground">
+                Busca local nos Pokémon já carregados.
+              </p>
               <div className="flex gap-2">
                 <Input
                   placeholder="Ex: Pikachu"
@@ -806,8 +944,9 @@ export default function PokeTreeExplorer() {
                   onChange={(e) => setSearchQuery(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && handleSearch()}
                   className="text-sm bg-secondary/30 border-border/50"
+                  disabled={forest.length === 0}
                 />
-                <Button size="sm" onClick={handleSearch}>
+                <Button size="sm" onClick={handleSearch} disabled={forest.length === 0}>
                   <Search className="w-4 h-4" />
                 </Button>
               </div>
@@ -840,7 +979,7 @@ export default function PokeTreeExplorer() {
             <CardHeader className="pb-2">
               <CardTitle className="text-sm flex items-center gap-2">
                 <Plus className="w-4 h-4 text-neon-blue" />
-                Inserir Filho
+                Inserir Filho (Local)
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
@@ -871,7 +1010,7 @@ export default function PokeTreeExplorer() {
                   >
                     {Object.keys(typeColors).map((type) => (
                       <option key={type} value={type}>
-                        {type}
+                        {capitalizeFirst(type)}
                       </option>
                     ))}
                   </select>
@@ -896,24 +1035,53 @@ export default function PokeTreeExplorer() {
 
         {/* Center - Forest View */}
         <main className="flex-1 overflow-auto p-6">
-          <div className="min-w-max flex gap-12 justify-center items-start">
-            {forest.map((tree, index) => (
-              <div key={tree.id} className="flex flex-col items-center">
-                <Badge className="mb-3 bg-neon-yellow/20 text-neon-yellow border-neon-yellow/50">
-                  Árvore {index + 1}
-                </Badge>
-                <TreeNodeComponent
-                  node={tree}
-                  selectedId={selectedNode?.id || null}
-                  highlightedIds={highlightedIds}
-                  visitedId={currentVisitedId}
-                  pathIds={pathIds}
-                  onSelect={setSelectedNode}
-                  isRoot
-                />
+          {forest.length === 0 ? (
+            <div className="h-full flex flex-col items-center justify-center text-center">
+              <div className="p-4 rounded-full bg-neon-blue/10 border border-neon-blue/30 mb-4">
+                <Trees className="w-12 h-12 text-neon-blue" />
               </div>
-            ))}
-          </div>
+              <h2 className="text-xl font-bold text-foreground mb-2">
+                Floresta Vazia
+              </h2>
+              <p className="text-muted-foreground max-w-md mb-4">
+                Use o campo &quot;Carregar da PokéAPI&quot; na barra lateral para adicionar cadeias evolutivas de Pokémon à floresta.
+              </p>
+              <div className="flex flex-wrap gap-2 justify-center">
+                {["pikachu", "eevee", "charmander", "squirtle", "bulbasaur"].map((name) => (
+                  <Button
+                    key={name}
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setFetchQuery(name);
+                    }}
+                    className="text-xs"
+                  >
+                    {capitalizeFirst(name)}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="min-w-max flex gap-12 justify-center items-start">
+              {forest.map((tree, index) => (
+                <div key={tree.id} className="flex flex-col items-center">
+                  <Badge className="mb-3 bg-neon-yellow/20 text-neon-yellow border-neon-yellow/50">
+                    Árvore {index + 1}
+                  </Badge>
+                  <TreeNodeComponent
+                    node={tree}
+                    selectedId={selectedNode?.id || null}
+                    highlightedIds={highlightedIds}
+                    visitedId={currentVisitedId}
+                    pathIds={pathIds}
+                    onSelect={setSelectedNode}
+                    isRoot
+                  />
+                </div>
+              ))}
+            </div>
+          )}
         </main>
 
         {/* Right Sidebar */}
@@ -1005,8 +1173,11 @@ export default function PokeTreeExplorer() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <Tabs defaultValue="forest" className="w-full">
-                <TabsList className="w-full grid grid-cols-3 bg-secondary/30">
+              <Tabs defaultValue="api" className="w-full">
+                <TabsList className="w-full grid grid-cols-4 bg-secondary/30">
+                  <TabsTrigger value="api" className="text-xs">
+                    API
+                  </TabsTrigger>
                   <TabsTrigger value="forest" className="text-xs">
                     Floresta
                   </TabsTrigger>
@@ -1017,6 +1188,29 @@ export default function PokeTreeExplorer() {
                     Travessias
                   </TabsTrigger>
                 </TabsList>
+                <TabsContent value="api" className="mt-2 space-y-2">
+                  <div className="p-2 rounded-lg bg-neon-yellow/10 border border-neon-yellow/30">
+                    <div className="flex items-center gap-2 mb-1">
+                      <Download className="w-4 h-4 text-neon-yellow" />
+                      <p className="text-xs font-medium text-neon-yellow">PokéAPI</p>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Consumimos a API pública para obter dados reais de Pokémon e suas cadeias evolutivas.
+                    </p>
+                  </div>
+                  <div className="p-2 rounded-lg bg-secondary/20">
+                    <p className="text-xs font-medium text-neon-blue">Fluxo</p>
+                    <p className="text-xs text-muted-foreground">
+                      1. Busca espécie → 2. Obtém URL da cadeia → 3. Carrega evolução → 4. Converte em árvore
+                    </p>
+                  </div>
+                  <div className="p-2 rounded-lg bg-secondary/20">
+                    <p className="text-xs font-medium text-neon-green">Lazy Loading</p>
+                    <p className="text-xs text-muted-foreground">
+                      Carregamos apenas as cadeias solicitadas, evitando carregar todos os 1000+ Pokémon.
+                    </p>
+                  </div>
+                </TabsContent>
                 <TabsContent value="forest" className="mt-2 space-y-2">
                   <div className="p-2 rounded-lg bg-neon-blue/10 border border-neon-blue/30">
                     <div className="flex items-center gap-2 mb-1">
@@ -1034,12 +1228,6 @@ export default function PokeTreeExplorer() {
                     </div>
                     <p className="text-xs text-muted-foreground">
                       Coleção de árvores disjuntas (sem conexões entre si). Cada árvore representa uma cadeia evolutiva independente.
-                    </p>
-                  </div>
-                  <div className="p-2 rounded-lg bg-secondary/20">
-                    <p className="text-xs font-medium text-neon-green">Por que Floresta?</p>
-                    <p className="text-xs text-muted-foreground">
-                      Pokémon de diferentes linhagens não compartilham ancestrais comuns. Bulbasaur, Pikachu e Eevee são raízes de suas próprias árvores evolutivas.
                     </p>
                   </div>
                 </TabsContent>
@@ -1070,12 +1258,6 @@ export default function PokeTreeExplorer() {
                     </p>
                     <p className="text-xs text-muted-foreground">
                       Maior distância até uma folha. Folha = 0.
-                    </p>
-                  </div>
-                  <div className="p-2 rounded-lg bg-secondary/20">
-                    <p className="text-xs font-medium text-neon-purple">Grau</p>
-                    <p className="text-xs text-muted-foreground">
-                      Quantidade de filhos diretos de um nó.
                     </p>
                   </div>
                 </TabsContent>
